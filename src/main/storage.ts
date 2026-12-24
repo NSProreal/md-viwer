@@ -20,6 +20,8 @@ export const defaultSettings: AppSettings = {
 }
 
 let state: PersistedState | null = null
+let stateLoading: Promise<PersistedState> | null = null
+let persistenceQueue: Promise<void> = Promise.resolve()
 
 function statePath(): string {
   return path.join(app.getPath('userData'), 'markdown-studio-state.json')
@@ -27,20 +29,31 @@ function statePath(): string {
 
 async function load(): Promise<PersistedState> {
   if (state) return state
-  try {
-    const parsed = JSON.parse(await fs.readFile(statePath(), 'utf8')) as Partial<PersistedState>
-    state = {
-      recentFiles: Array.isArray(parsed.recentFiles) ? parsed.recentFiles.filter(isString) : [],
-      sessionFiles: Array.isArray(parsed.sessionFiles) ? parsed.sessionFiles.filter(isString) : [],
-      settings: validateSettings(parsed.settings)
-    }
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-      console.error('Could not read application state:', error)
-    }
-    state = { recentFiles: [], sessionFiles: [], settings: { ...defaultSettings } }
+
+  if (!stateLoading) {
+    stateLoading = (async () => {
+      try {
+        const parsed = JSON.parse(await fs.readFile(statePath(), 'utf8')) as Partial<PersistedState>
+        state = {
+          recentFiles: Array.isArray(parsed.recentFiles) ? parsed.recentFiles.filter(isString) : [],
+          sessionFiles: Array.isArray(parsed.sessionFiles) ? parsed.sessionFiles.filter(isString) : [],
+          settings: validateSettings(parsed.settings)
+        }
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+          console.error('Could not read application state:', error)
+        }
+        state = { recentFiles: [], sessionFiles: [], settings: { ...defaultSettings } }
+      }
+      return state
+    })()
   }
-  return state
+
+  try {
+    return await stateLoading
+  } finally {
+    stateLoading = null
+  }
 }
 
 function isString(value: unknown): value is string {
@@ -70,12 +83,17 @@ function validateSettings(value: Partial<AppSettings> | undefined): AppSettings 
   }
 }
 
-async function persist(): Promise<void> {
-  const current = await load()
-  await fs.mkdir(path.dirname(statePath()), { recursive: true })
-  const temporaryPath = `${statePath()}.tmp`
-  await fs.writeFile(temporaryPath, JSON.stringify(current, null, 2), 'utf8')
-  await fs.rename(temporaryPath, statePath())
+function persist(): Promise<void> {
+  const write = async (): Promise<void> => {
+    const current = await load()
+    await fs.mkdir(path.dirname(statePath()), { recursive: true })
+    const temporaryPath = `${statePath()}.tmp`
+    await fs.writeFile(temporaryPath, JSON.stringify(current, null, 2), 'utf8')
+    await fs.rename(temporaryPath, statePath())
+  }
+  const pendingWrite = persistenceQueue.then(write)
+  persistenceQueue = pendingWrite.catch(() => {})
+  return pendingWrite
 }
 
 export async function getSettings(): Promise<AppSettings> {
