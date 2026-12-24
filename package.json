@@ -1,6 +1,6 @@
 {
   "name": "markdown-studio",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A secure desktop Markdown viewer, editor, and exporter.",
   "main": "./out/main/index.js",
   "author": "Markdown Studio",

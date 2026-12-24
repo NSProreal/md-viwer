@@ -4,9 +4,9 @@ Markup Studio V1 is the first release of Markdown Studio, a desktop Markdown edi
 
 ## Download and install
 
-The current release is [Markup Studio V1](https://github.com/NSProreal/md-viwer/releases/tag/v1.0.0).
+The current release is [Markup Studio V1.0.1](https://github.com/NSProreal/md-viwer/releases/tag/v1.0.1).
 
-1. Download `Markdown-Studio-1.0.0-Setup.exe` from the release page.
+1. Download `Markdown-Studio-1.0.1-Setup.exe` from the release page.
 2. Run the installer on 64-bit Windows and follow the setup prompts.
 3. Open **Markdown Studio** from the Start menu or desktop shortcut.
 
